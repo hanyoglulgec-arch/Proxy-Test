@@ -1,40 +1,123 @@
+# Gurmaly:
+# pip install pyfiglet colorama
+
+import pyfiglet
+from colorama import Fore, Style, init
+import time
 import os
 import ipaddress
 import subprocess
-import re
-from colorama import Fore, Style, init 
+import itertools
+import threading
+import random
 
-# Colorama-ny awtomatik täzelenmäge taýýarlamak
+# Colorama başla
 init(autoreset=True)
+stop_spinner = False
 
-# --- Reňkler we Uly ASCII Banner ---
+def spinner_anim(ip):
+    """Reňkli spinner + hereketli ýazgy."""
+    dots = itertools.cycle([".", "..", "..."])
+    renkler = [Fore.CYAN, Fore.YELLOW, Fore.GREEN, Fore.MAGENTA]
+    for i, belgi in enumerate(itertools.cycle(["|", "/", "-", "\\"])):
+        if stop_spinner:
+            break
+        color = renkler[i % len(renkler)]
+        print(color + f"\r[•] {ip} Barlanýar{next(dots)} {belgi}", end="", flush=True)
+        time.sleep(0.2)
 
-COLOR_BANNER = Fore.MAGENTA + Style.BRIGHT  # Banner üçin (Sireň)
-COLOR_PRIMARY = Fore.CYAN + Style.BRIGHT     # Esasy menýu we soraýjy (Gök)
-COLOR_MENU_NUM = Fore.YELLOW + Style.BRIGHT   # Menýu sanlary (Sary)
-COLOR_SUCCESS = Fore.GREEN + Style.BRIGHT    # Işleýän IP (Ýaşyl)
-COLOR_FAIL = Fore.RED + Style.BRIGHT         # Işlemeýän IP (Gyzyl)
-COLOR_RESET = Style.RESET_ALL
+def arassala():
+    os.system('cls' if os.name == 'nt' else 'clear')
 
-# Täze we inçe fontly "K I N G" ASCII Banneri ("Thin" stili)
-KING_BANNER = r"""
- _  __ _  _ __  _ 
-| |/ // \| || |/ __|
-| ' <| |\_| __ | \__ \
-|_|\_|\/ |_||_||___/
- 
-      T O O L B O X   V E R S I O N 
-"""
-# ULY REŇKLI banneri görkezmek
-def display_banner():
-    # Menýunyň ýokarsyndaky we aşagyndaky çyzyklar
-    print(COLOR_BANNER + "===============================================" + COLOR_RESET)
-    print(COLOR_BANNER + KING_BANNER + COLOR_RESET)
-    print(COLOR_BANNER + "===============================================" + COLOR_RESET)
-    
-# --- Kömekçi Funksiýalar ---
+def banner():
+    banner_text = pyfiglet.figlet_format("K I N G  O F F")
+    for setir in banner_text.split("\n"):
+        print(random.choice([Fore.CYAN, Fore.YELLOW, Fore.MAGENTA]) + setir)
+        time.sleep(0.01)
+    print(Fore.CYAN + "-" * 60)
 
-# IP-ni ping edýän, statusy we wagty (ms) gaýtarýan funksiýa
+def menu():
+    print(Fore.GREEN + "\nMENU:")
+    print(Fore.WHITE + "1. Faýldaky IP/Host-y barlaýa")
+    print("2. IP aralygyny barlaýa (Başlamaly / Gutarmaly)")
+    print("3. Çykmak")
+    return input(Fore.CYAN + "~~~> " + Fore.WHITE)
+
+def ping_ip(ip):
+    """IP-ni barlaýar we reňkli, hereketli spinner görkezýär."""
+    global stop_spinner
+    stop_spinner = False
+    spinner_thread = threading.Thread(target=spinner_anim, args=(ip,))
+    spinner_thread.start()
+
+    try:
+        param = "-n" if os.name == "nt" else "-c"
+        start_time = time.time()
+        result = subprocess.run(
+            ["ping", param, "1", str(ip)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE
+        )
+        ms = int((time.time() - start_time) * 1000)
+    finally:
+        stop_spinner = True
+        spinner_thread.join()
+
+    print()  # spinner pozulmaz ýaly setir geçýär
+
+    if result.returncode == 0:
+        print(Fore.GREEN + f"[✓] {ip} elýeterli! ({ms} ms)")
+    else:
+        print(Fore.RED + f"[✗] {ip} işleýär däl ({ms} ms)")
+
+def fayldan_barla():
+    at = input("Faýl adyny giriziň (mysal: ipler.txt): ")
+    if not os.path.exists(at):
+        print(Fore.RED + "Faýl tapylmady!")
+        return
+    with open(at, "r") as f:
+        for setir in f:
+            ip = setir.strip()
+            if ip:
+                ping_ip(ip)
+                time.sleep(0.3)
+
+def aralyk_barla():
+    print(Fore.CYAN + "\nBaşlamaly IP:")
+    ip_bas = input(Fore.WHITE + ">>> ")
+    print(Fore.CYAN + "Gutarmaly IP:")
+    ip_son = input(Fore.WHITE + ">>> ")
+
+    try:
+        bas = ipaddress.IPv4Address(ip_bas)
+        son = ipaddress.IPv4Address(ip_son)
+        if bas > son:
+            bas, son = son, bas
+        print(Fore.MAGENTA + f"\nBarlama başlady: {bas} → {son}\n")
+        for ip_int in range(int(bas), int(son) + 1):
+            ip = ipaddress.IPv4Address(ip_int)
+            ping_ip(ip)
+            time.sleep(0.15)
+    except Exception as e:
+        print(Fore.RED + f"Ýalňyş IP formaty: {e}")
+
+# Esasy programma
+while True:
+    arassala()
+    banner()
+    saylaw = menu()
+
+    if saylaw == "1":
+        fayldan_barla()
+    elif saylaw == "2":
+        aralyk_barla()
+    elif saylaw == "3":
+        print(Fore.YELLOW + "Sag bol, K I N G  O F F! 👑")
+        break
+    else:
+        print(Fore.RED + "Nädogry saýlaw!")
+
+    input(Fore.CYAN + "\nDowam etmek üçin ENTER basyň...")# IP-ni ping edýän, statusy we wagty (ms) gaýtarýan funksiýa
 def ping_status(host):
     if os.name == 'nt':
         command = ['ping', '-n', '1', str(host)]
